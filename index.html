@@ -18,6 +18,7 @@ h1{font-size:24px;margin:0;font-weight:750}small,.muted{color:#697586}
 main{padding:0 16px 96px}.hero{background:#172b43;color:white;border-radius:20px;padding:20px;margin:8px 0 16px}
 .hero small{color:#c6d3e1}.total{font-size:32px;font-weight:750;margin:8px 0}.sub{color:#a8e2c0;font-size:13px}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.class-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #edf0f4}.class-row:last-child{border-bottom:0}.class-left{min-width:0}.class-name{font-weight:650;font-size:14px}.class-meta{font-size:11px;color:#778294;margin-top:3px}.class-right{text-align:right;white-space:nowrap;font-size:14px;font-weight:700}.class-share{height:6px;background:#edf1f6;border-radius:10px;overflow:hidden;margin-top:7px}.class-share span{display:block;height:100%;background:#3975e8;border-radius:10px}
 .card{background:white;border:1px solid #e7eaf0;border-radius:16px;padding:14px;min-width:0}
 .card .value{font-size:18px;font-weight:700;margin-top:7px;overflow-wrap:anywhere}
 .sectionhead{display:flex;justify-content:space-between;align-items:center;margin:20px 2px 10px}
@@ -33,7 +34,7 @@ form{display:grid;gap:11px}label{font-size:13px;font-weight:650;color:#425066}
 input,select,textarea{width:100%;margin-top:5px;border:1px solid #dce1e8;border-radius:11px;padding:12px;font:inherit;background:#fff;color:#17202b}
 textarea{min-height:70px} .actions{display:flex;gap:8px;flex-wrap:wrap}
 .hidden{display:none!important}.pill{font-size:11px;padding:4px 8px;border-radius:20px;background:#edf3fb;color:#345477}
-.notice{background:#fff8e7;border:1px solid #f1dfae;padding:12px;border-radius:12px;font-size:12px;line-height:1.45;color:#75551a}
+.fxnote{font-size:12px;color:#75551a;background:#fff8e7;border:1px solid #f1dfae;padding:10px;border-radius:10px;margin-top:10px}.notice{background:#fff8e7;border:1px solid #f1dfae;padding:12px;border-radius:12px;font-size:12px;line-height:1.45;color:#75551a}
 .empty{text-align:center;padding:28px 12px;color:#778294}
 hr{border:0;border-top:1px solid #edf0f4;margin:12px 0}
 </style>
@@ -43,12 +44,15 @@ hr{border:0;border-top:1px solid #edf0f4;margin:12px 0}
 <main>
 <section id="dashboard">
  <div class="hero"><small>ESTIMATED NET WORTH</small><div class="total" id="networth">PKR 0</div><div class="sub" id="assetcount">0 assets · 0 liabilities</div></div>
+ <div id="fxWarning" class="fxnote hidden"></div>
  <div class="stats">
   <div class="card"><small>Total assets</small><div class="value" id="assetsTotal">PKR 0</div></div>
   <div class="card"><small>Liabilities</small><div class="value" id="liabsTotal">PKR 0</div></div>
   <div class="card"><small>Monthly income</small><div class="value" id="incomeTotal">PKR 0</div></div>
   <div class="card"><small>Asset count</small><div class="value" id="countTotal">0</div></div>
  </div>
+ <div class="sectionhead"><h2>Asset classes</h2><span class="pill">By category</span></div>
+ <div class="card" id="homeAllocation"><div class="empty">Add assets to see your asset-class summary.</div></div>
  <div class="sectionhead"><h2>Recent assets</h2><button onclick="showTab('assets')">View all</button></div>
  <div id="recent"></div>
  <div class="sectionhead"><h2>Backup & data</h2></div>
@@ -70,12 +74,16 @@ hr{border:0;border-top:1px solid #edf0f4;margin:12px 0}
  <div class="sectionhead"><h2>Reports</h2></div>
  <div class="card"><h3 style="margin-top:0">Asset allocation</h3><div id="allocation"></div></div>
  <div class="card" style="margin-top:10px"><h3 style="margin-top:0">Export</h3><p class="muted" style="font-size:13px">Download a CSV list of your assets for Excel.</p><button onclick="exportCSV()">Export assets CSV</button></div>
- <div class="notice" style="margin-top:12px">Values are entered and updated by you. This app does not fetch live market prices, exchange rates or bank balances. Convert foreign-currency values to your chosen base currency before entering them.</div>
+ <div class="notice" style="margin-top:12px">Values and exchange rates are entered and updated by you. This app works offline and does not fetch live market prices or bank balances.</div>
 </section>
 <section id="settings" class="hidden">
  <div class="sectionhead"><h2>Settings</h2></div>
  <div class="card">
   <label>Base currency<select id="baseCurrency" onchange="saveSettings()"><option>PKR</option><option>QAR</option><option>USD</option></select></label>
+  <p class="muted" style="font-size:12px">Enter how many PKR equal one unit of each currency. These rates are used to convert all assets and debts into your base currency. Update them when exchange rates change.</p>
+  <label>1 QAR = how many PKR?<input id="rateQAR" type="number" min="0" step="0.0001" placeholder="Enter current rate" onchange="saveSettings()"></label>
+  <label>1 USD = how many PKR?<input id="rateUSD" type="number" min="0" step="0.0001" placeholder="Enter current rate" onchange="saveSettings()"></label>
+  <div id="settingsFxStatus" class="fxnote"></div>
   <hr><label>Display name<input id="ownerName" placeholder="My portfolio" onchange="saveSettings()"></label>
   <hr><div class="actions"><button onclick="exportBackup()">Export all data</button><button class="secondary" onclick="document.getElementById('restoreFile').click()">Import backup</button><button class="danger" onclick="clearAll()">Delete all data</button></div>
  </div>
@@ -95,7 +103,8 @@ hr{border:0;border-top:1px solid #edf0f4;margin:12px 0}
   <form id="recordForm" onsubmit="saveRecord(event)">
    <input type="hidden" id="recordId"><input type="hidden" id="recordType" value="asset">
    <label>Name<input id="fName" required placeholder="e.g. Residential plot – Lahore"></label>
-   <label>Category<select id="fCategory"><option>Property</option><option>Land / Agriculture</option><option>Stocks / ETFs</option><option>Mutual funds</option><option>Bank / Cash</option><option>Vehicle</option><option>Business</option><option>Gold / Commodity</option><option>Other</option></select></label>
+   <label>Category<select id="fCategory"><option>Property</option><option>Land / Agriculture</option><option>Stocks / ETFs</option><option>Mutual funds</option><option>Bank / Cash</option><option>Vehicle</option><option>Business</option><option>Gold / Commodity</option><option>Money lent / Receivable</option><option>Other</option></select></label>
+   <label>Currency<select id="fCurrency"><option>PKR</option><option>QAR</option><option>USD</option></select></label>
    <label>Current estimated value<input id="fValue" type="number" min="0" step="0.01" required></label>
    <label>Purchase value (optional)<input id="fPurchase" type="number" min="0" step="0.01"></label>
    <label>Monthly income (optional)<input id="fIncome" type="number" min="0" step="0.01"></label>
@@ -108,40 +117,53 @@ hr{border:0;border-top:1px solid #edf0f4;margin:12px 0}
 </div>
 <script>
 const KEY='myAssetManager.v1';
-let db=JSON.parse(localStorage.getItem(KEY)||'{"assets":[],"liabilities":[],"settings":{"currency":"PKR","owner":""}}');
+let db=JSON.parse(localStorage.getItem(KEY)||'{"assets":[],"liabilities":[],"settings":{"currency":"PKR","owner":"","ratesToPKR":{"PKR":1,"QAR":0,"USD":0}}}');
+db.settings=db.settings||{currency:'PKR',owner:''};db.settings.ratesToPKR=db.settings.ratesToPKR||{PKR:1,QAR:0,USD:0};
+// Older records are retained and treated as PKR unless a currency was already saved.
+[...(db.assets||[]),...(db.liabilities||[])].forEach(x=>{if(!x.currency)x.currency='PKR'});
 function persist(){localStorage.setItem(KEY,JSON.stringify(db));render()}
 function currency(){return db.settings.currency||'PKR'}
-function money(n){return new Intl.NumberFormat('en-US',{style:'currency',currency:currency(),maximumFractionDigits:0}).format(Number(n)||0)}
+function fmt(n,cur){try{return new Intl.NumberFormat('en-US',{style:'currency',currency:cur||currency(),maximumFractionDigits:0}).format(Number(n)||0)}catch(e){return (cur||currency())+' '+(Number(n)||0).toLocaleString()}}
+function rate(cur){return cur==='PKR'?1:Number(db.settings.ratesToPKR?.[cur]||0)}
+function toBase(value,from){const a=rate(from||'PKR'),b=rate(currency());if(!a||!b)return null;return Number(value||0)*a/b}
+function money(n){return fmt(n,currency())}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function showTab(t){document.querySelectorAll('main>section').forEach(x=>x.classList.toggle('hidden',x.id!==t));document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x.dataset.tab===t));render()}
+function fxMissing(){const needed=new Set([...db.assets,...db.liabilities].map(x=>x.currency||'PKR'));needed.add(currency());return [...needed].filter(c=>!rate(c))}
+function fxMessage(){const missing=fxMissing();return missing.length?'Enter exchange rates in Settings for '+missing.join(', ')+' to include those balances in totals.':''}
 function render(){
  const a=db.assets.filter(x=>x.status!=='Sold'), l=db.liabilities;
- const at=a.reduce((s,x)=>s+Number(x.value||0),0), lt=l.reduce((s,x)=>s+Number(x.value||0),0), inc=a.reduce((s,x)=>s+Number(x.income||0),0);
+ const conv=(arr,field)=>arr.reduce((s,x)=>{const v=toBase(x[field]||0,x.currency||'PKR');return s+(v===null?0:v)},0);
+ const at=conv(a,'value'),lt=conv(l,'value'),inc=conv(a,'income');
  document.getElementById('networth').textContent=money(at-lt);document.getElementById('assetsTotal').textContent=money(at);document.getElementById('liabsTotal').textContent=money(lt);document.getElementById('incomeTotal').textContent=money(inc);document.getElementById('countTotal').textContent=a.length;document.getElementById('assetcount').textContent=`${a.length} assets · ${l.length} liabilities`;
- document.getElementById('recent').innerHTML=a.length? a.slice(-4).reverse().map(assetHTML).join(''):'<div class="empty">No assets added yet. Tap “Add asset” to begin.</div>';
+ const warning=fxMessage();const fw=document.getElementById('fxWarning');fw.textContent=warning;fw.classList.toggle('hidden',!warning);
+ const classTotals={};a.forEach(x=>{const key=x.category||'Other';const v=toBase(x.value,x.currency||'PKR');if(!classTotals[key])classTotals[key]={value:0,count:0,missing:false};classTotals[key].count++;if(v===null)classTotals[key].missing=true;else classTotals[key].value+=v});
+ const totalKnown=Object.values(classTotals).reduce((sum,x)=>sum+x.value,0);
+ document.getElementById('homeAllocation').innerHTML=Object.keys(classTotals).length?Object.entries(classTotals).sort((x,y)=>y[1].value-x[1].value).map(([name,d])=>{const pct=totalKnown?d.value/totalKnown*100:0;return `<div class=\"class-row\"><div class=\"class-left\"><div class=\"class-name\">${esc(name)}</div><div class=\"class-meta\">${d.count} ${d.count===1?'asset':'assets'} · ${d.missing?'Some values excluded (missing FX rate)':pct.toFixed(1)+'% of known total'}</div><div class=\"class-share\"><span style=\"width:${pct.toFixed(1)}%\"></span></div></div><div class=\"class-right\">${money(d.value)}</div></div>`}).join(''):`<div class=\"empty\">Add assets to see your asset-class summary.</div>`;
+ document.getElementById('recent').innerHTML=a.length?a.slice(-4).reverse().map(assetHTML).join(''):'<div class="empty">No assets added yet. Tap “Add asset” to begin.</div>';
  document.getElementById('assetList').innerHTML=a.length?a.slice().reverse().map(assetHTML).join(''):'<div class="empty">Your asset register is empty.</div>';
- document.getElementById('liabilityList').innerHTML=l.length?l.slice().reverse().map(x=>`<div class="card asset" onclick="editLiability('${x.id}')"><div><strong>${esc(x.name)}</strong><div class="meta">${esc(x.category||'Liability')} · ${esc(x.notes||'')}</div></div><div class="amt">${money(x.value)}<div class="meta">Tap to edit</div></div></div>`).join(''):'<div class="empty">No liabilities recorded.</div>';
- const cats={};a.forEach(x=>cats[x.category]=(cats[x.category]||0)+Number(x.value||0));
- document.getElementById('allocation').innerHTML=Object.keys(cats).length?Object.entries(cats).sort((x,y)=>y[1]-x[1]).map(([k,v])=>`<div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #eee"><span>${esc(k)}</span><strong>${money(v)}</strong></div>`).join(''):'<div class="empty">Add assets to see allocation.</div>';
- document.getElementById('baseCurrency').value=currency();document.getElementById('ownerName').value=db.settings.owner||'';
+ document.getElementById('liabilityList').innerHTML=l.length?l.slice().reverse().map(x=>`<div class="card asset" onclick="editLiability('${x.id}')"><div><strong>${esc(x.name)}</strong><div class="meta">${esc(x.category||'Liability')} · ${esc(x.notes||'')}</div></div><div class="amt">${fmt(x.value,x.currency||'PKR')}<div class="meta">Tap to edit</div></div></div>`).join(''):'<div class="empty">No liabilities recorded.</div>';
+ const cats={};a.forEach(x=>{const v=toBase(x.value,x.currency||'PKR');if(v!==null)cats[x.category]=(cats[x.category]||0)+v});
+ document.getElementById('allocation').innerHTML=Object.keys(cats).length?Object.entries(cats).sort((x,y)=>y[1]-x[1]).map(([k,v])=>`<div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #eee"><span>${esc(k)}</span><strong>${money(v)}</strong></div>`).join(''):'<div class="empty">Add assets and exchange rates to see allocation.</div>';
+ document.getElementById('baseCurrency').value=currency();document.getElementById('ownerName').value=db.settings.owner||'';document.getElementById('rateQAR').value=db.settings.ratesToPKR.QAR||'';document.getElementById('rateUSD').value=db.settings.ratesToPKR.USD||'';document.getElementById('settingsFxStatus').textContent=warning||'Exchange rates are set for all currencies currently used.';
 }
-function assetHTML(x){return `<div class="card asset" onclick="editAsset('${x.id}')"><div><strong>${esc(x.name)}</strong><div class="meta">${esc(x.category)} · ${esc(x.status)}</div></div><div class="amt">${money(x.value)}<div class="meta">Tap to edit</div></div></div>`}
+function assetHTML(x){return `<div class="card asset" onclick="editAsset('${x.id}')"><div><strong>${esc(x.name)}</strong><div class="meta">${esc(x.category)} · ${esc(x.status)} · ${esc(x.currency||'PKR')}</div></div><div class="amt">${fmt(x.value,x.currency||'PKR')}<div class="meta">Tap to edit</div></div></div>`}
 function openAssetForm(){openForm('asset')}
 function openLiabilityForm(){openForm('liability')}
 function openForm(type,item){document.getElementById('recordForm').reset();document.getElementById('recordType').value=type;document.getElementById('recordId').value=item?.id||'';document.getElementById('formTitle').textContent=(item?'Edit ':'Add ')+(type==='asset'?'asset':'liability');document.getElementById('deleteRecord').style.display=item?'inline-block':'none';
- document.getElementById('fName').value=item?.name||'';document.getElementById('fCategory').value=item?.category||(type==='asset'?'Property':'Loan');document.getElementById('fValue').value=item?.value??'';document.getElementById('fPurchase').value=item?.purchase??'';document.getElementById('fIncome').value=item?.income??'';document.getElementById('fDate').value=item?.date||'';document.getElementById('fStatus').value=item?.status||'Active';document.getElementById('fNotes').value=item?.notes||'';document.getElementById('modal').classList.remove('hidden')}
+ document.getElementById('fName').value=item?.name||'';document.getElementById('fCategory').value=item?.category||(type==='asset'?'Property':'Loan');document.getElementById('fCurrency').value=item?.currency||'PKR';document.getElementById('fValue').value=item?.value??'';document.getElementById('fPurchase').value=item?.purchase??'';document.getElementById('fIncome').value=item?.income??'';document.getElementById('fDate').value=item?.date||'';document.getElementById('fStatus').value=item?.status||'Active';document.getElementById('fNotes').value=item?.notes||'';document.getElementById('modal').classList.remove('hidden')}
 function closeModal(){document.getElementById('modal').classList.add('hidden')}
 function find(type,id){return (type==='asset'?db.assets:db.liabilities).find(x=>x.id===id)}
 function editAsset(id){openForm('asset',find('asset',id))}
 function editLiability(id){openForm('liability',find('liability',id))}
-function saveRecord(e){e.preventDefault();const type=document.getElementById('recordType').value,id=document.getElementById('recordId').value;const arr=type==='asset'?db.assets:db.liabilities;const old=id?find(type,id):null;const item={id:id||crypto.randomUUID(),name:document.getElementById('fName').value,category:type==='asset'?document.getElementById('fCategory').value:'Loan',value:Number(document.getElementById('fValue').value),purchase:Number(document.getElementById('fPurchase').value||0),income:Number(document.getElementById('fIncome').value||0),date:document.getElementById('fDate').value,status:document.getElementById('fStatus').value,notes:document.getElementById('fNotes').value};if(old)arr[arr.indexOf(old)]=item;else arr.push(item);closeModal();persist()}
+function saveRecord(e){e.preventDefault();const type=document.getElementById('recordType').value,id=document.getElementById('recordId').value;const arr=type==='asset'?db.assets:db.liabilities;const old=id?find(type,id):null;const item={id:id||crypto.randomUUID(),name:document.getElementById('fName').value,category:type==='asset'?document.getElementById('fCategory').value:'Loan',currency:document.getElementById('fCurrency').value,value:Number(document.getElementById('fValue').value),purchase:Number(document.getElementById('fPurchase').value||0),income:Number(document.getElementById('fIncome').value||0),date:document.getElementById('fDate').value,status:document.getElementById('fStatus').value,notes:document.getElementById('fNotes').value};if(old)arr[arr.indexOf(old)]=item;else arr.push(item);closeModal();persist()}
 function deleteRecord(){const type=document.getElementById('recordType').value,id=document.getElementById('recordId').value;if(!id||!confirm('Delete this record?'))return;const arr=type==='asset'?db.assets:db.liabilities;const i=arr.findIndex(x=>x.id===id);if(i>=0)arr.splice(i,1);closeModal();persist()}
-function saveSettings(){db.settings.currency=document.getElementById('baseCurrency').value;db.settings.owner=document.getElementById('ownerName').value;persist()}
+function saveSettings(){db.settings.currency=document.getElementById('baseCurrency').value;db.settings.owner=document.getElementById('ownerName').value;db.settings.ratesToPKR={PKR:1,QAR:Number(document.getElementById('rateQAR').value||0),USD:Number(document.getElementById('rateUSD').value||0)};persist()}
 function exportBackup(){const blob=new Blob([JSON.stringify({...db,backupCreated:new Date().toISOString()},null,2)],{type:'application/json'});download(blob,'my-asset-manager-backup.json')}
-function restoreBackup(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result);if(!Array.isArray(x.assets)||!Array.isArray(x.liabilities))throw Error();if(!confirm('Replace the current data with this backup?'))return;db={assets:x.assets,liabilities:x.liabilities,settings:x.settings||{currency:'PKR',owner:''}};persist();alert('Backup restored.')}catch(err){alert('This backup file is not valid.')}e.target.value=''};r.readAsText(f)}
-function exportCSV(){const rows=[['Name','Category','Current Value','Purchase Value','Monthly Income','Date','Status','Notes'],...db.assets.map(x=>[x.name,x.category,x.value,x.purchase,x.income,x.date,x.status,x.notes])];const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');download(new Blob([csv],{type:'text/csv'}),'my-assets.csv')}
+function restoreBackup(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result);if(!Array.isArray(x.assets)||!Array.isArray(x.liabilities))throw Error();if(!confirm('Replace the current data with this backup?'))return;db={assets:x.assets,liabilities:x.liabilities,settings:x.settings||{currency:'PKR',owner:'',ratesToPKR:{PKR:1,QAR:0,USD:0}}};db.settings.ratesToPKR=db.settings.ratesToPKR||{PKR:1,QAR:0,USD:0};persist();alert('Backup restored.')}catch(err){alert('This backup file is not valid.')}e.target.value=''};r.readAsText(f)}
+function exportCSV(){const rows=[['Name','Category','Currency','Current Value','Purchase Value','Monthly Income','Date','Status','Notes'],...db.assets.map(x=>[x.name,x.category,x.currency||'PKR',x.value,x.purchase,x.income,x.date,x.status,x.notes])];const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');download(new Blob([csv],{type:'text/csv'}),'my-assets.csv')}
 function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
-function clearAll(){if(confirm('Permanently delete all app data on this device? Export a backup first if needed.')){db={assets:[],liabilities:[],settings:{currency:'PKR',owner:''}};persist()}}
+function clearAll(){if(confirm('Permanently delete all app data on this device? Export a backup first if needed.')){db={assets:[],liabilities:[],settings:{currency:'PKR',owner:'',ratesToPKR:{PKR:1,QAR:0,USD:0}}};persist()}}
 render();
 if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script>
